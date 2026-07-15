@@ -21,7 +21,7 @@ private func civil(_ year: Int, _ month: Int, _ day: Int, hour: Int = 0) -> Date
 }
 
 private func timecop(travelTo date: Date) {
-  TodoOrDie.config(now: { date })
+  TodoOrDie.configure(now: { date })
 }
 
 @Suite(.serialized)
@@ -33,13 +33,13 @@ struct TodoOrDieTests {
     TodoOrDie.reset()
     died = Recorder()
     warned = Recorder()
-    TodoOrDie.config(die: died.handler, warn: warned.handler)
+    TodoOrDie.configure(die: died.handler, warn: warned.handler)
   }
 
   @Test func notDueTodoDoesNothing() {
     timecop(travelTo: civil(2200, 2, 3))
 
-    TodoOrDie("Fix stuff", by: "2200-02-04")
+    TodoOrDie("Fix stuff", by: TodoDate("2200-02-04"))
 
     #expect(died.todos.isEmpty)
     #expect(warned.todos.isEmpty)
@@ -48,10 +48,10 @@ struct TodoOrDieTests {
   @Test func dueTodoBlowsUp() {
     timecop(travelTo: civil(2200, 2, 4, hour: 12))
 
-    TodoOrDie("Fix stuff", by: "2200-02-04")
+    TodoOrDie("Fix stuff", by: TodoDate("2200-02-04"))
 
     #expect(died.todos.count == 1)
-    #expect(TodoOrDie.dieMessage(for: died.todos[0]) == """
+    #expect(died.todos[0].dieMessage == """
       TODO: "Fix stuff" came due on 2200-02-04. Do it!
       """)
   }
@@ -59,7 +59,7 @@ struct TodoOrDieTests {
   @Test func exactlyAtDueDateDoesNotBlowUp() {
     timecop(travelTo: civil(2200, 2, 4))
 
-    TodoOrDie("Fix stuff", by: "2200-02-04")
+    TodoOrDie("Fix stuff", by: TodoDate("2200-02-04"))
 
     #expect(died.todos.isEmpty)
   }
@@ -67,11 +67,11 @@ struct TodoOrDieTests {
   @Test func warnsWhenByNotPassed() {
     timecop(travelTo: civil(2200, 2, 4, hour: 12))
 
-    TodoOrDie("Fix stuff", warnBy: "2200-02-04")
+    TodoOrDie("Fix stuff", warnBy: TodoDate("2200-02-04"))
 
     #expect(died.todos.isEmpty)
     #expect(warned.todos.count == 1)
-    #expect(TodoOrDie.warnMessage(for: warned.todos[0]) == """
+    #expect(warned.todos[0].warnMessage == """
       TODO: "Fix stuff". Don't forget!
       """)
   }
@@ -79,11 +79,11 @@ struct TodoOrDieTests {
   @Test func warnsWithBy() {
     timecop(travelTo: civil(2200, 2, 4, hour: 12))
 
-    TodoOrDie("Fix stuff", by: "2200-02-05", warnBy: "2200-02-04")
+    TodoOrDie("Fix stuff", by: TodoDate("2200-02-05"), warnBy: TodoDate("2200-02-04"))
 
     #expect(died.todos.isEmpty)
     #expect(warned.todos.count == 1)
-    #expect(TodoOrDie.warnMessage(for: warned.todos[0]) == """
+    #expect(warned.todos[0].warnMessage == """
       TODO: "Fix stuff" is due on 2200-02-05. Don't forget!
       """)
   }
@@ -91,7 +91,7 @@ struct TodoOrDieTests {
   @Test func doesntWarnEarly() {
     timecop(travelTo: civil(2200, 2, 3))
 
-    TodoOrDie("Fix stuff", by: "2200-02-05", warnBy: "2200-02-04")
+    TodoOrDie("Fix stuff", by: TodoDate("2200-02-05"), warnBy: TodoDate("2200-02-04"))
 
     #expect(died.todos.isEmpty)
     #expect(warned.todos.isEmpty)
@@ -102,7 +102,7 @@ struct TodoOrDieTests {
     let someTime = civil(2200, 2, 6)
     let someEarlierTime = civil(2200, 2, 3)
 
-    TodoOrDie("kaka", by: TodoDate(someTime), warnBy: TodoDate(someEarlierTime))
+    TodoOrDie("kaka", by: someTime, warnBy: someEarlierTime)
 
     #expect(warned.todos.count == 1)
     #expect(warned.todos[0].message == "kaka")
@@ -114,7 +114,7 @@ struct TodoOrDieTests {
     timecop(travelTo: civil(2200, 2, 5))
     let someTime = civil(2200, 2, 4)
 
-    TodoOrDie("kaka", by: TodoOrDie.TodoDate(someTime))
+    TodoOrDie("kaka", by: someTime)
 
     #expect(died.todos.count == 1)
     #expect(died.todos[0].message == "kaka")
@@ -123,22 +123,22 @@ struct TodoOrDieTests {
     #expect(died.todos[0].conditionMet == nil)
   }
 
-  @Test func configAndReset() {
+  @Test func configureAndReset() {
     timecop(travelTo: civil(2200, 2, 5))
 
     TodoOrDie.reset()
-    TodoOrDie.config(die: died.handler)
+    TodoOrDie.configure(die: died.handler)
 
-    TodoOrDie("Fix stuff", by: "2200-02-04")
+    TodoOrDie("Fix stuff", by: TodoDate("2200-02-04"))
 
     // now was reset to the real clock, so a 2200 due date is no longer past
     #expect(died.todos.isEmpty)
   }
 
-  @Test func byStringNotDueDoesNotBlowUp() {
+  @Test func notDueDateDoesNotBlowUp() {
     timecop(travelTo: civil(2100, 2, 4))
 
-    TodoOrDie("Feelin' stringy", by: "2200-02-04")
+    TodoOrDie("Feelin' datey", by: TodoDate("2200-02-04"))
 
     #expect(died.todos.isEmpty)
   }
@@ -152,7 +152,7 @@ struct TodoOrDieTests {
   @Test func dueAndIfConditionIsTrueBlowsUp() {
     timecop(travelTo: civil(2200, 2, 4, hour: 12))
 
-    TodoOrDie("Check your math", by: "2200-02-04", if: 2 + 2 == 4)
+    TodoOrDie("Check your math", by: TodoDate("2200-02-04"), if: 2 + 2 == 4)
 
     #expect(died.todos.count == 1)
   }
@@ -160,7 +160,7 @@ struct TodoOrDieTests {
   @Test func notDueAndIfConditionIsTrueDoesNotBlowUp() {
     timecop(travelTo: civil(2100, 2, 4))
 
-    TodoOrDie("Check your math", by: "2200-02-04", if: 2 + 2 == 4)
+    TodoOrDie("Check your math", by: TodoDate("2200-02-04"), if: 2 + 2 == 4)
 
     #expect(died.todos.isEmpty)
   }
@@ -168,7 +168,7 @@ struct TodoOrDieTests {
   @Test func dueAndIfConditionIsFalseDoesNotBlowUp() {
     timecop(travelTo: civil(2200, 2, 4, hour: 12))
 
-    TodoOrDie("Check your math", by: "2200-02-04", if: 2 + 2 == 5)
+    TodoOrDie("Check your math", by: TodoDate("2200-02-04"), if: 2 + 2 == 5)
 
     #expect(died.todos.isEmpty)
   }
@@ -177,16 +177,16 @@ struct TodoOrDieTests {
     TodoOrDie("Check your math", if: 2 + 2 == 4)
 
     #expect(died.todos.count == 1)
-    #expect(TodoOrDie.dieMessage(for: died.todos[0]) == """
+    #expect(died.todos[0].dieMessage == """
       TODO: "Check your math" has met the conditions to be acted upon. Do it!
       """)
   }
 
   @Test func byAndIfConditionBothTruePrintsFullMessage() {
-    TodoOrDie("Stuff", by: "1904-02-03", if: true)
+    TodoOrDie("Stuff", by: TodoDate("1904-02-03"), if: true)
 
     #expect(died.todos.count == 1)
-    #expect(TodoOrDie.dieMessage(for: died.todos[0]) == """
+    #expect(died.todos[0].dieMessage == """
       TODO: "Stuff" came due on 1904-02-03 and has met the conditions to be acted upon. Do it!
       """)
   }
@@ -195,7 +195,7 @@ struct TodoOrDieTests {
     TodoOrDie("Stuff")
 
     #expect(died.todos.count == 1)
-    #expect(TodoOrDie.dieMessage(for: died.todos[0]) == """
+    #expect(died.todos[0].dieMessage == """
       TODO: "Stuff". Do it!
       """)
   }
@@ -209,11 +209,11 @@ struct TodoOrDieTests {
   @Test func warnMessageIncludesConditionWhenGiven() {
     timecop(travelTo: civil(2200, 2, 4, hour: 12))
 
-    TodoOrDie("Fix stuff", by: "2200-02-05", warnBy: "2200-02-04", if: true)
+    TodoOrDie("Fix stuff", by: TodoDate("2200-02-05"), warnBy: TodoDate("2200-02-04"), if: true)
 
     #expect(died.todos.isEmpty)
     #expect(warned.todos.count == 1)
-    #expect(TodoOrDie.warnMessage(for: warned.todos[0]) == """
+    #expect(warned.todos[0].warnMessage == """
       TODO: "Fix stuff" is due on 2200-02-05 and has met the conditions to be acted upon. Don't forget!
       """)
   }
@@ -221,7 +221,7 @@ struct TodoOrDieTests {
   @Test func warnsWhenDueButConditionNotMet() {
     timecop(travelTo: civil(2200, 2, 4, hour: 12))
 
-    TodoOrDie("Fix stuff", by: "2200-02-03", warnBy: "2200-02-02", if: false)
+    TodoOrDie("Fix stuff", by: TodoDate("2200-02-03"), warnBy: TodoDate("2200-02-02"), if: false)
 
     #expect(died.todos.isEmpty)
     #expect(warned.todos.count == 1)
@@ -235,18 +235,24 @@ struct TodoOrDieTests {
     #expect(died.todos.count == 1)
   }
 
-  @Test func todoDateParsesIso8601Timestamps() throws {
-    let parsed = try #require(TodoOrDie.TodoDate(parsing: "2200-02-04T12:30:00Z"))
+  @Test func todoDateParsesDayStringsAsLocalMidnight() {
+    #expect(TodoDate("2200-02-04") == civil(2200, 2, 4))
+  }
+
+  @Test func todoDateHaltsOnGarbage() async {
+    await #expect(processExitsWith: .failure) {
+      _ = TodoDate("not a date")
+    }
+  }
+
+  @Test func todoDateParsesIso8601Timestamps() {
+    let parsed = TodoDate("2200-02-04T12:30:00Z")
 
     var utc = Calendar(identifier: .gregorian)
     utc.timeZone = TimeZone(identifier: "UTC")!
-    let components = utc.dateComponents([.year, .month, .day, .hour, .minute], from: parsed.date)
+    let components = utc.dateComponents([.year, .month, .day, .hour, .minute], from: parsed)
     #expect(components.year == 2200)
     #expect(components.hour == 12)
     #expect(components.minute == 30)
-  }
-
-  @Test func todoDateRejectsGarbage() {
-    #expect(TodoOrDie.TodoDate(parsing: "not a date") == nil)
   }
 }

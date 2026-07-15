@@ -1,7 +1,7 @@
 # TODO or Die! (for Swift)
 
 A Swift port of the [todo_or_die](https://github.com/searls/todo_or_die) Ruby
-gem, for iOS 26+ and macOS 26+.
+gem, for iOS, macOS, watchOS, tvOS, and visionOS 26+.
 
 ## Usage
 
@@ -16,7 +16,7 @@ Once imported, you can mark TODOs for yourself anywhere you like:
 ```swift
 import TodoOrDie
 
-TodoOrDie("Update after APIv2 goes live", by: "2026-08-01")
+TodoOrDie("Update after APIv2 goes live", by: TodoDate("2026-08-01"))
 ```
 
 ### The awful way you used to procrastinate
@@ -41,7 +41,7 @@ code. This library replaces that comment with a time bomb:
 final class UsersViewController: UIViewController {
   override func viewDidLoad() {
     super.viewDidLoad()
-    TodoOrDie("delete after the new JS app has propagated", by: "2026-08-01")
+    TodoOrDie("delete after the new JS app has propagated", by: TodoDate("2026-08-01"))
     redirectToRoot()
   }
 }
@@ -61,8 +61,11 @@ You can pass both `by:` and `if:` (both must be met to die), a `warnBy:` date
 that logs a reminder without dying, or, I guess, nothing at all (which dies
 as soon as `TodoOrDie` is invoked).
 
-Dates can be written as string literals (`"2026-08-01"` for local midnight, or
-a full ISO 8601 timestamp) or wrapped `Date` values (`by: TodoDate(someDate)`).
+`by:` and `warnBy:` take plain `Date` values. Because Swift has no terse way
+to write a date, the `TodoDate` function parses `"yyyy-MM-dd"` (as local
+midnight) or a full ISO 8601 timestamp into a `Date`. Feeding it an
+unparseable string is a programmer error and halts immediately, in any build
+configuration, so a typo can't silently disarm a TODO.
 
 ### What kind of death?
 
@@ -90,10 +93,13 @@ TODO: "Fix stuff" is due on 2026-08-01. Don't forget!
 
 Sure will! It's "TODO or Die", not "TODO and Remember to Pace Yourself".
 
-To appease your boss, you may customize the hooks:
+To appease your boss, you may customize the hooks. Each hook receives a
+`TodoOrDie.Todo` carrying the `message`, `dueAt`, `warnAt`, and
+`conditionMet` values, plus the canonical `dieMessage`/`warnMessage` strings
+in case you just want to reroute them:
 
 ```swift
-TodoOrDie.config(
+TodoOrDie.configure(
   die: { todo in
     if todo.message.contains("Karen") {
       fatalError("Hey Karen your code's broke")
@@ -104,7 +110,8 @@ TodoOrDie.config(
 
 Now, any `TodoOrDie(...)` invocations in your codebase (other than Karen's)
 will be ignored. You can restore the default hooks with `TodoOrDie.reset()`,
-and you can stub the clock in tests with `TodoOrDie.config(now: { someDate })`.
+and you can stub the clock in tests with
+`TodoOrDie.configure(now: { someDate })`.
 
 ## Pro-tip
 
@@ -112,7 +119,7 @@ Cute date helpers are awesome, but don't think you're going to be able to do
 this and actually accomplish anything:
 
 ```swift
-TodoOrDie("Update after APIv2 goes live", by: TodoDate(.now.addingTimeInterval(14 * 86_400)))
+TodoOrDie("Update after APIv2 goes live", by: .now.addingTimeInterval(14 * 86_400))
 ```
 
 It will never be two weeks from now.

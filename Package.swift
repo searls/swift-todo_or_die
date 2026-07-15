@@ -6,7 +6,10 @@ let package = Package(
   name: "todo_or_die",
   platforms: [
     .iOS(.v26),
-    .macOS(.v26)
+    .macOS(.v26),
+    .watchOS(.v26),
+    .tvOS(.v26),
+    .visionOS(.v26)
   ],
   products: [
     .library(name: "TodoOrDie", targets: ["TodoOrDie"])
