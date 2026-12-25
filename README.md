@@ -64,8 +64,8 @@ as soon as `TodoOrDie` is invoked).
 `by:` and `warnBy:` take plain `Date` values. Because Swift has no terse way
 to write a date, the `TodoDate` function parses `"yyyy-MM-dd"` (as local
 midnight) or a full ISO 8601 timestamp into a `Date`. Feeding it an
-unparseable string is a programmer error and halts immediately, in any build
-configuration, so a typo can't silently disarm a TODO.
+unparseable string is a programmer error and halts debug builds. Release builds
+log a fault and treat the TODO as overdue, so a typo can't silently disarm it.
 
 ### What kind of death?
 
@@ -82,6 +82,10 @@ around). The Swift analog:
 - **Release builds**: it logs a fault via `os.Logger` (subsystem
   `todo_or_die`) instead, so your users' weekends are spared even if yours
   isn't.
+
+Xcode builds packages for debugging when a configuration's name contains
+"Debug" or "Development", so avoid those words in the name of any configuration
+you ship.
 
 The default `warn` hook prints and logs a warning like:
 

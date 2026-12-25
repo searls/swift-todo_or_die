@@ -7,7 +7,8 @@ import os
 ///
 ///     TodoOrDie("Update after APIv2 goes live", by: TodoDate("2026-08-01"))
 ///
-/// An unparseable string is a programmer error and halts immediately.
+/// An unparseable string is a programmer error and halts debug builds. Release
+/// builds log a fault and return `Date.distantPast`, so the TODO is overdue.
 public func TodoDate(_ string: String) -> Date {
   let dayFormatter = DateFormatter()
   dayFormatter.locale = Locale(identifier: "en_US_POSIX")
@@ -32,9 +33,13 @@ public func TodoDate(_ string: String) -> Date {
   if let date = iso.date(from: string) {
     return date
   }
-  preconditionFailure(
-    "TodoOrDie couldn't parse the date \"\(string)\" (expected \"yyyy-MM-dd\" or an ISO 8601 timestamp)"
-  )
+  let message = "TodoOrDie couldn't parse the date \"\(string)\" (expected \"yyyy-MM-dd\" or an ISO 8601 timestamp)"
+  #if DEBUG
+    fatalError(message)
+  #else
+    TodoOrDie.logger.fault("\(message, privacy: .public)")
+    return .distantPast
+  #endif
 }
 
 /// A Swift port of the `todo_or_die` Ruby gem.
@@ -110,7 +115,7 @@ public struct TodoOrDie: Sendable {
     )
   }
 
-  private static let logger = Logger(subsystem: "todo_or_die", category: "TODO")
+  fileprivate static let logger = Logger(subsystem: "todo_or_die", category: "TODO")
   private static let configuration = Mutex<Configuration>(.default)
 
   /// Replaces any of the current `die`, `warn`, or `now` hooks. Omitted

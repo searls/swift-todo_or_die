@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 
-@testable import TodoOrDie
+import TodoOrDie
 
 final class Recorder: Sendable {
   private let storage = Mutex<[TodoOrDie.Todo]>([])
@@ -251,17 +251,25 @@ struct TodoOrDieTests {
     }
   }
 
-  @Test func todoDateHaltsOnImpossibleDays() async {
-    await #expect(processExitsWith: .failure) {
-      _ = TodoDate("2026-02-30")
-    }
-  }
+  #if DEBUG
+    @Test(arguments: ["not a date", "2026-02-30"])
+    func malformedTodoDateHaltsDebugBuilds(string: String) async throws {
+      let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+        [string = string as String] in
+        _ = TodoDate(string)
+      }
 
-  @Test func todoDateHaltsOnGarbage() async {
-    await #expect(processExitsWith: .failure) {
-      _ = TodoDate("not a date")
+      let output = String(decoding: try #require(result).standardErrorContent, as: UTF8.self)
+      #expect(output.contains("TodoOrDie couldn't parse the date \"\(string)\""))
     }
-  }
+  #else
+    @Test func malformedTodoDateIsOverdueInReleaseBuilds() async {
+      await #expect(processExitsWith: .success) {
+        #expect(TodoDate("not a date") == .distantPast)
+        TodoOrDie("Fix stuff", by: TodoDate("not a date"))
+      }
+    }
+  #endif
 
   @Test func todoDateParsesIso8601Timestamps() {
     let parsed = TodoDate("2200-02-04T12:30:00Z")
