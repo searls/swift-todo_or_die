@@ -239,6 +239,24 @@ struct TodoOrDieTests {
     #expect(TodoDate("2200-02-04") == civil(2200, 2, 4))
   }
 
+  @Test func todoDateSurvivesDaysWhoseMidnightIsSkippedByDaylightSaving() async {
+    // A child process, because the time zone is process-wide state
+    await #expect(processExitsWith: .success) {
+      setenv("TZ", "Africa/Cairo", 1)
+      NSTimeZone.resetSystemTimeZone()
+      try #require(TimeZone.current.identifier == "Africa/Cairo")
+
+      // Cairo's clocks jump from 23:59:59 on the 23rd to 01:00 on the 24th
+      #expect(TodoDate("2026-04-24") == TodoDate("2026-04-24T01:00:00+03:00"))
+    }
+  }
+
+  @Test func todoDateHaltsOnImpossibleDays() async {
+    await #expect(processExitsWith: .failure) {
+      _ = TodoDate("2026-02-30")
+    }
+  }
+
   @Test func todoDateHaltsOnGarbage() async {
     await #expect(processExitsWith: .failure) {
       _ = TodoDate("not a date")

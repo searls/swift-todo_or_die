@@ -11,10 +11,18 @@ import os
 public func TodoDate(_ string: String) -> Date {
   let dayFormatter = DateFormatter()
   dayFormatter.locale = Locale(identifier: "en_US_POSIX")
-  dayFormatter.timeZone = .current
+  dayFormatter.timeZone = .gmt
   dayFormatter.dateFormat = "yyyy-MM-dd"
-  if let date = dayFormatter.date(from: string) {
-    return date
+  if let day = dayFormatter.date(from: string) {
+    // Some zones skip midnight when daylight saving begins. DateFormatter
+    // rejects those days, but Calendar gives the first moment that exists.
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    let components = calendar.dateComponents([.year, .month, .day], from: day)
+    calendar.timeZone = .current
+    if let midnight = calendar.date(from: components) {
+      return midnight
+    }
   }
   let iso = ISO8601DateFormatter()
   if let date = iso.date(from: string) {
